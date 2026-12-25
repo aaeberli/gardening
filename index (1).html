@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f5fadf" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12150c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Bloom: keep the flower alive</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌼</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap" rel="stylesheet">
+<style>
+/* ---------- Material 3 Expressive tokens (light) ---------- */
+:root{
+  --bg:#f5fadf; --on-surface:#1b1e14; --on-surface-var:#44483a;
+  --surface-c:#ebf0d5; --surface-ch:#e0e6c8;
+  --primary:#346a00; --on-primary:#ffffff; --primary-c:#b6f46a; --on-primary-c:#0b2000;
+  --water:#0a68b3; --water-c:#cde5ff; --on-water-c:#001d33;
+  --tertiary:#a0356b; --tertiary-c:#ffd8e8; --on-tertiary-c:#3b0020;
+  --soil:#7a5230; --soil-c:#ffdcc2; --on-soil-c:#2c1600; --soil-dark:#3b2614;
+  --error:#ba1a1a; --error-c:#ffdad6; --on-error-c:#410002;
+  --outline:#74796a; --outline-var:#c4c9b3;
+  --inv:#2f3228; --on-inv:#f1f5df;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --font:"Roboto Flex","Google Sans Flex","Google Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#12150c; --on-surface:#e3e6d3; --on-surface-var:#c4c9b3;
+    --surface-c:#1e2217; --surface-ch:#292d21;
+    --primary:#9ed754; --on-primary:#143700; --primary-c:#2f5a00; --on-primary-c:#b6f46a;
+    --water:#9ccaff; --water-c:#00497a; --on-water-c:#cde5ff;
+    --tertiary:#ffb0cf; --tertiary-c:#7f1e54; --on-tertiary-c:#ffd8e8;
+    --soil:#c99a6b; --soil-c:#5e3c1d; --on-soil-c:#ffdcc2; --soil-dark:#24160a;
+    --error:#ffb4ab; --error-c:#93000a; --on-error-c:#ffdad6;
+    --outline:#8e9380; --outline-var:#43483a;
+    --inv:#e3e6d3; --on-inv:#2f3228;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--on-surface);font-family:var(--font);
+  overscroll-behavior:none;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{position:fixed;inset:0}
+svg{display:block}
+.ico{width:24px;height:24px;fill:currentColor;flex:none}
+
+/* ---------- Layout ---------- */
+#app{height:100dvh;display:flex;flex-direction:column;gap:10px;
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  max-width:560px;margin:0 auto}
+.topbar{display:flex;align-items:center;gap:10px}
+.brand{font-weight:900;font-size:28px;letter-spacing:-.02em;font-stretch:115%;line-height:1;flex:1;
+  display:flex;align-items:center;gap:8px;color:var(--primary)}
+.chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:72px;height:48px;padding:0 16px;
+  border-radius:24px;background:var(--surface-ch);font-weight:800;font-size:20px;line-height:1;font-variant-numeric:tabular-nums;font-stretch:110%}
+.chip small{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--on-surface-var);margin-top:3px}
+.chip.best{background:var(--tertiary-c);color:var(--on-tertiary-c)}
+.chip.best small{color:inherit;opacity:.75}
+
+/* squishy buttons: shape morphs on press */
+.btn,.icon-btn{border:0;font:inherit;cursor:pointer;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  transition:border-radius .35s var(--spring),transform .35s var(--spring),background .2s}
+.icon-btn{width:48px;height:48px;border-radius:24px;background:var(--primary);color:var(--on-primary)}
+.icon-btn:active{border-radius:14px;transform:scale(.9)}
+.btn{height:64px;padding:0 36px;border-radius:32px;font-size:20px;font-weight:800;font-stretch:108%;letter-spacing:.01em}
+.btn:active{border-radius:18px;transform:scale(.95)}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--primary-c);color:var(--on-primary-c)}
+.btn[hidden]{display:none}
+
+.health{display:flex;flex-direction:column;gap:6px;background:var(--surface-c);border-radius:28px;padding:10px 18px 10px 14px}
+.hrow{display:flex;align-items:center;gap:10px}
+.health .ico{color:var(--tertiary);width:26px;height:26px;transition:transform .3s var(--spring)}
+.health.low .heart{animation:beat .5s infinite alternate;color:var(--error)}
+.btrack{flex:1;height:16px;border-radius:8px;background:var(--outline-var);overflow:hidden}
+.bfill{height:100%;width:var(--b,0%);min-width:16px;border-radius:8px;background:var(--tertiary);transition:background .3s}
+.hrow .pct{font-size:15px}
+.hlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--on-surface-var);width:0;overflow:visible}
+@keyframes beat{to{transform:scale(1.25)}}
+.health svg.wave{flex:1;height:24px;overflow:visible}
+.health .pct{font-weight:800;min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-stretch:110%}
+.wave-line{fill:none;stroke:var(--primary);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;animation:wave 1s linear infinite;transition:stroke .3s}
+@keyframes wave{to{transform:translateX(-20px)}}
+.health.low .wave-line{stroke:var(--error)}
+.wave-track{stroke:var(--outline-var);stroke-width:6;stroke-linecap:round}
+
+.stage{position:relative;flex:1;min-height:0;border-radius:40px;background:var(--surface-c);overflow:hidden;touch-action:none}
+#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.status{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:2;padding:10px 20px;border-radius:20px;
+  font-weight:800;font-size:16px;white-space:nowrap;pointer-events:none;font-stretch:108%;
+  background:var(--primary-c);color:var(--on-primary-c);transition:background .3s,color .3s,transform .4s var(--spring)}
+.status.warn{background:var(--water-c);color:var(--on-water-c)}
+.status.soil{background:var(--soil-c);color:var(--on-soil-c)}
+.status.bad{background:var(--error-c);color:var(--on-error-c)}
+.status.pop{transform:translateX(-50%) scale(1.12)}
+
+/* scene styling */
+.blob{fill:var(--primary-c);opacity:.65;transition:fill .6s}
+.bad .blob{fill:var(--error-c)}
+.ground{fill:var(--primary-c);transition:fill .6s}
+.bad .ground{fill:var(--error-c)}
+.pot{fill:var(--soil-c)}
+.pot-edge{fill:none;stroke:var(--soil);stroke-width:3;opacity:.4}
+.pot-win{fill:var(--soil-dark)}
+.soil-fill{fill:var(--soil)}
+.puddle{fill:var(--water);opacity:.8}
+.p-water{fill:var(--water)}
+.p-soil{fill:var(--soil)}
+.hint rect{fill:var(--inv)}
+.hint text{fill:var(--on-inv);font-family:var(--font);font-weight:800;font-size:15px;text-anchor:middle;dominant-baseline:central;font-stretch:108%}
+.hint{transition:opacity .5s;animation:pulse 1.4s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+.hint.off{opacity:0;animation:none;pointer-events:none}
+@keyframes pulse{to{transform:scale(1.06)}}
+
+/* gauges */
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gauge{background:var(--surface-c);border-radius:32px;padding:14px 16px 20px;--accent:var(--water);--accent-c:var(--water-c);--on-accent-c:var(--on-water-c)}
+.gauge.soil{--accent:var(--soil);--accent-c:var(--soil-c);--on-accent-c:var(--on-soil-c)}
+.g-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.g-ico{width:36px;height:36px;border-radius:50%;background:var(--accent-c);color:var(--on-accent-c);display:grid;place-items:center;
+  transition:border-radius .4s var(--spring)}
+.g-ico .ico{width:20px;height:20px}
+.g-name{font-weight:800;font-size:16px;flex:1;font-stretch:108%}
+.g-tag{font-size:12px;font-weight:800;padding:5px 10px;border-radius:12px;background:var(--primary-c);color:var(--on-primary-c);transition:background .25s,color .25s}
+.gauge.out .g-tag{background:var(--error-c);color:var(--on-error-c)}
+.gauge.out .g-ico{border-radius:12px}
+.g-track{position:relative;height:26px;border-radius:13px;background:var(--surface-ch);--v:50%}
+.g-zone{position:absolute;bottom:-11px;height:6px;border-radius:3px;background:var(--primary)}
+.g-fill{position:absolute;left:0;top:0;bottom:0;width:var(--v);border-radius:13px;background:var(--accent);min-width:26px;transition:background .25s}
+.gauge.out .g-fill{background:var(--error)}
+.g-handle{position:absolute;top:-6px;height:38px;width:6px;border-radius:3px;left:var(--v);transform:translateX(-12px);
+  background:var(--on-surface);box-shadow:0 0 0 3px var(--surface-c)}
+.gauge.bump .g-ico{border-radius:12px;transform:scale(1.15)}
+.g-ico{transition:border-radius .4s var(--spring),transform .4s var(--spring)}
+
+/* dialog */
+.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 55%,transparent);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.show{opacity:1;pointer-events:auto}
+.card{width:min(100%,440px);background:var(--surface-ch);border-radius:48px;padding:28px 26px 26px;text-align:center;
+  transform:scale(.85) translateY(30px);transition:transform .5s var(--spring);box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.overlay.show .card{transform:none}
+.cookie{width:112px;height:112px;margin:-70px auto 14px;background:var(--tertiary-c);display:grid;place-items:center;font-size:56px;
+  animation:spin 24s linear infinite}
+.cookie span{display:block;animation:spin 24s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card h1{margin:0 0 8px;font-size:34px;line-height:1.05;font-weight:900;letter-spacing:-.02em;font-stretch:118%}
+.card p{margin:0 0 14px;color:var(--on-surface-var);font-size:16px;line-height:1.4}
+.steps{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:8px;text-align:left}
+.steps li{display:flex;gap:12px;align-items:center;background:var(--surface-c);border-radius:20px;padding:12px 16px;font-weight:600;font-size:15px;line-height:1.25}
+.steps li:nth-child(1){border-radius:28px 28px 12px 12px}
+.steps li:nth-child(3){border-radius:12px 12px 28px 28px}
+.steps li b{font-size:22px}
+.actions{display:flex;flex-direction:column;gap:10px}
+.newbest{display:inline-block;background:var(--tertiary);color:var(--bg);font-weight:800;padding:6px 14px;border-radius:14px;margin-bottom:12px;font-size:13px;letter-spacing:.05em;text-transform:uppercase}
+.newbest[hidden]{display:none}
+/* win banner */
+.banner{position:absolute;top:10px;left:50%;z-index:3;text-align:center;padding:12px 26px 16px;border-radius:44px 44px 44px 16px;
+  background:var(--tertiary-c);box-shadow:0 8px 28px rgba(0,0,0,.18);pointer-events:none;
+  transform:translateX(-50%) scale(.2) rotate(-12deg);opacity:0;transition:transform .8s var(--spring),opacity .3s}
+.banner.show{transform:translateX(-50%) scale(1) rotate(-3deg);opacity:1}
+.banner span{display:inline-block;white-space:pre}
+.banner .b1{font-size:clamp(40px,14vw,60px);font-weight:1000;font-stretch:125%;letter-spacing:-.02em;line-height:1;color:var(--tertiary)}
+.banner .b2{font-size:clamp(24px,8.4vw,36px);font-weight:900;font-stretch:115%;line-height:1.1;color:var(--on-tertiary-c)}
+.banner.show span{animation:letter .7s var(--spring) both;animation-delay:calc(var(--i) * 45ms)}
+@keyframes letter{from{transform:translateY(40px) scale(.3) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}
+.win-actions{position:absolute;left:0;right:0;bottom:14px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:10px;
+  opacity:0;pointer-events:none;transform:translateY(20px);transition:opacity .4s,transform .5s var(--spring)}
+.win-actions.show{opacity:1;pointer-events:auto;transform:none}
+.win-time{background:var(--primary-c);color:var(--on-primary-c);font-weight:800;padding:8px 16px;border-radius:16px;font-size:15px}
+.won .status{display:none}
+.won #btnPause{opacity:.4;pointer-events:none}
+#confetti{position:fixed;inset:0;width:100%;height:100%;z-index:30;pointer-events:none}
+@media (max-height:640px){.gauge{padding:10px 14px 16px}.g-head{margin-bottom:10px}.brand{font-size:24px}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">Bloom</div>
+    <div class="chip" aria-label="Time survived"><span id="time">0:00</span><small>Time</small></div>
+    <div class="chip best" aria-label="Best time"><span id="best">0:00</span><small>Best</small></div>
+    <button class="icon-btn" id="btnPause" aria-label="Pause">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    </button>
+  </header>
+
+  <section class="health" id="health" aria-label="Flower health and bloom progress">
+    <div class="hrow">
+      <svg class="ico heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      <svg class="wave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+        <defs><clipPath id="hclip"><rect id="hclipRect" x="-6" y="-4" width="200" height="32"/></clipPath></defs>
+        <line class="wave-track" x1="0" y1="12" x2="300" y2="12"/>
+        <g clip-path="url(#hclip)"><path id="wavePath" class="wave-line" d=""/></g>
+      </svg>
+      <div class="pct" id="pct">70%</div>
+    </div>
+    <div class="hrow" aria-label="Bloom progress">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5.6" r="4"/><circle cx="12" cy="18.4" r="4"/><circle cx="5.6" cy="12" r="4"/><circle cx="18.4" cy="12" r="4"/><circle cx="12" cy="12" r="3" fill="#ffcf3f"/></svg>
+      <div class="btrack"><div class="bfill" id="bfill"></div></div>
+      <div class="pct" id="bpct">0%</div>
+    </div>
+  </section>
+
+  <main class="stage" id="stage">
+    <div class="status" id="status">Ready</div>
+    <div class="banner" id="banner" aria-live="polite"><div class="b1">Chelsea</div><div class="b2">Flower Show</div></div>
+    <div class="win-actions" id="winActions"><div class="win-time" id="winTime"></div><button class="btn filled" id="btnAgain">Play again</button></div>
+    <svg id="scene" viewBox="0 0 360 560" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A flower in a pot">
+      <path id="blob" class="blob" d=""/>
+      <ellipse class="ground" cx="180" cy="590" rx="270" ry="86"/>
+
+      <g id="plant">
+        <path id="stem" fill="none" stroke-width="13" stroke-linecap="round"/>
+        <g id="leafL"><path d="M0 0 C 18 -24, 54 -22, 74 0 C 54 22, 18 24, 0 0Z"/></g>
+        <g id="leafR"><path d="M0 0 C 18 -24, 54 -22, 74 0 C 54 22, 18 24, 0 0Z"/></g>
+        <g id="head">
+          <circle id="calyx" r="13"/>
+          <g id="petals"></g>
+          <g id="face">
+          <circle r="24" fill="#ffcf3f" stroke="#e0a800" stroke-width="3"/>
+          <g id="eyes">
+            <ellipse id="eyeL" cx="-9" cy="-4" rx="3.2" ry="3.6" fill="#3b2a00"/>
+            <ellipse id="eyeR" cx="9" cy="-4" rx="3.2" ry="3.6" fill="#3b2a00"/>
+          </g>
+          <g id="xeyes" stroke="#3b2a00" stroke-width="2.6" stroke-linecap="round" display="none">
+            <path d="M-12 -8l6 8M-6 -8l-6 8M6 -8l6 8M12 -8l-6 8"/>
+          </g>
+          <path id="mouth" fill="none" stroke="#3b2a00" stroke-width="3" stroke-linecap="round" d=""/>
+          <circle cx="-15" cy="5" r="3.6" fill="#ff8aa8" opacity=".55"/>
+          <circle cx="15" cy="5" r="3.6" fill="#ff8aa8" opacity=".55"/>
+          </g>
+        </g>
+      </g>
+
+      <g id="planter">
+        <rect class="pot" x="90" y="422" width="180" height="110" rx="34"/>
+        <rect class="pot-edge" x="93" y="425" width="174" height="104" rx="31"/>
+        <rect class="pot-win" x="112" y="458" width="136" height="58" rx="22"/>
+        <clipPath id="winClip"><rect x="112" y="458" width="136" height="58" rx="22"/></clipPath>
+        <rect id="soilFill" class="soil-fill" clip-path="url(#winClip)" x="112" y="500" width="136" height="16"/>
+        <path id="mound" class="soil-fill" d=""/>
+        <ellipse id="puddle" class="puddle" cx="180" cy="426" rx="10" ry="6"/>
+      </g>
+
+      <g id="fx"></g>
+
+      <g id="hintW" class="hint"><rect x="70" y="86" width="220" height="38" rx="19"/><text x="180" y="105">Scratch the flower: water</text></g>
+      <g id="hintS" class="hint"><rect x="80" y="474" width="200" height="38" rx="19"/><text x="180" y="493">Scratch the pot: soil</text></g>
+    </svg>
+  </main>
+
+  <section class="gauges">
+    <div class="gauge" id="gW">
+      <div class="g-head">
+        <span class="g-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2C20 10.48 17.33 6.55 12 2z"/></svg></span>
+        <span class="g-name">Water</span><span class="g-tag" id="tagW">Good</span>
+      </div>
+      <div class="g-track" id="trW"><div class="g-fill"></div><div class="g-zone"></div><div class="g-handle"></div></div>
+    </div>
+    <div class="gauge soil" id="gS">
+      <div class="g-head">
+        <span class="g-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M2 20c0-5.5 4.5-10 10-10s10 4.5 10 10H2z"/><circle cx="9" cy="6" r="1.6"/><circle cx="14" cy="4.5" r="1.3"/><circle cx="16.5" cy="7.5" r="1.4"/></svg></span>
+        <span class="g-name">Soil</span><span class="g-tag" id="tagS">Good</span>
+      </div>
+      <div class="g-track" id="trS"><div class="g-fill"></div><div class="g-zone"></div><div class="g-handle"></div></div>
+    </div>
+  </section>
+</div>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="overlay show" id="overlay">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <div class="cookie" id="cookie"><span id="cookieEmoji">🌼</span></div>
+    <div class="newbest" id="newBest" hidden>New best</div>
+    <h1 id="dTitle">Keep it blooming</h1>
+    <p id="dBody"></p>
+    <ul class="steps" id="dSteps">
+      <li><b>💧</b><span>Scratch over the flower, fast, to pour water</span></li>
+      <li><b>🪴</b><span>Scratch the pot to add soil</span></li>
+      <li><b>🌸</b><span>Keep both gauges in the sweet spot to open the bud. Too much hurts as well</span></li>
+    </ul>
+    <div class="actions">
+      <button class="btn filled" id="btnMain">Start</button>
+      <button class="btn tonal" id="btnSecondary" hidden>Restart</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- Tuning ---------- */
+const BASE_X = 180, BASE_Y = 426, SOIL_Y = 395;   // scene coordinates (viewBox 360 x 560)
+const LO = 35, HI = 75;                            // sweet spot for both gauges
+const BLOOM_RATE = 3.6, BLOOM_LOSS = 2;           // bloom % per second in / out of the sweet spot
+const WATER_GAIN = 0.025, SOIL_GAIN = 0.02;         // % per scene unit of scratching
+const MIN_SPEED = 120, FULL_SPEED = 420, SPEED_CAP = 600; // scene units per second: slow drags count for less, frantic ones are capped
+
+/* ---------- Storage (safe) ---------- */
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+/* ---------- State ---------- */
+const S = { mode:'ready', t:0, water:55, soil:55, health:70, dispH:70, best:+store.get('bloom.bestTime')||0, bloom:0, dispB:0,
+            dir:1, usedW:false, usedS:false, shake:0, wTrend:0 };
+
+/* ---------- DOM ---------- */
+const scene = $('#scene'), fx = $('#fx'), stage = $('#stage');
+const app = $('#app'), overlay = $('#overlay');
+
+/* ---------- Helpers: cookie shape ---------- */
+function cookiePolygon(lobes, amp, steps){
+  const pts = [];
+  for (let i = 0; i < steps; i++){
+    const th = i / steps * Math.PI * 2, r = 50 - amp + amp * Math.cos(lobes * th);
+    pts.push((50 + r * Math.cos(th)).toFixed(2) + '% ' + (50 + r * Math.sin(th)).toFixed(2) + '%');
+  }
+  return 'polygon(' + pts.join(',') + ')';
+}
+$('#cookie').style.clipPath = cookiePolygon(9, 5, 120);
+
+/* ---------- Health wave ---------- */
+(() => {
+  let d = 'M-20 12';
+  for (let x = -20; x <= 340; x += 2) d += ' L' + x + ' ' + (12 + 4.2 * Math.sin(x * Math.PI * 2 / 20)).toFixed(2);
+  $('#wavePath').setAttribute('d', d);
+})();
+
+/* ---------- Flower parts ---------- */
+const PET = 9;
+const petalG = $('#petals');
+const petalEls = [], petalGs = [], petalAlive = [], petalScale = [];
+const petalTh = [8, 40, 24, 16, 36, 28, 12, 32, 20];
+for (let i = 0; i < PET; i++){
+  const g = el('g', { transform: 'rotate(' + (i * 360 / PET) + ')' });
+  const e = el('ellipse', { cx: 0, cy: -35, rx: 15, ry: 26 });
+  g.appendChild(e); petalG.appendChild(g);
+  petalEls.push(e); petalGs.push(g); petalAlive.push(true); petalScale.push(1);
+}
+const stem = $('#stem'), head = $('#head'), leafL = $('#leafL'), leafR = $('#leafR');
+const mouth = $('#mouth'), eyeL = $('#eyeL'), eyeR = $('#eyeR'), xeyes = $('#xeyes'), eyes = $('#eyes');
+const blob = $('#blob'), soilFill = $('#soilFill'), mound = $('#mound'), puddle = $('#puddle');
+const headPos = { x: BASE_X, y: 230, a: 0 };
+
+function blobPath(cx, cy, R, amp, n, rot){
+  let d = '';
+  for (let i = 0; i <= 90; i++){
+    const th = i / 90 * Math.PI * 2, r = R + amp * Math.cos(n * th + rot);
+    d += (i ? 'L' : 'M') + (cx + r * Math.cos(th)).toFixed(1) + ' ' + (cy + r * Math.sin(th)).toFixed(1);
+  }
+  return d + 'Z';
+}
+const hsl = (h, s, l) => 'hsl(' + h.toFixed(0) + ' ' + s.toFixed(0) + '% ' + l.toFixed(0) + '%)';
+
+/* ---------- Particles ---------- */
+const parts = [];
+function spawn(type, x, y, o){
+  if (parts.length > 90) return;
+  let node;
+  if (type === 'water') node = el('path', { class: 'p-water', d: 'M0 -7 C 0 -7 -4.5 -1 -4.5 2 a4.5 4.5 0 0 0 9 0 C 4.5 -1 0 -7 0 -7z' });
+  else if (type === 'soil') node = el('circle', { class: 'p-soil', r: (2 + Math.random() * 2.6).toFixed(1) });
+  else if (type === 'splash') node = el('circle', { class: 'p-water', r: 2 });
+  else node = el('ellipse', { rx: 8, ry: 15, fill: o.color, stroke: o.stroke, 'stroke-width': 2 });
+  fx.appendChild(node);
+  parts.push(Object.assign({ type, x, y, vx: 0, vy: 0, g: 800, rot: 0, vr: 0, life: 0, node }, o));
+}
+function stepParts(dt){
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i];
+    p.life += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    let dead = p.life > 2.5 || p.y > 600;
+    if (!dead && p.type === 'water'){
+      if (Math.hypot(p.x - headPos.x, p.y - headPos.y) < 38 && p.vy > 0){ dead = true; for (let k = 0; k < 2; k++) spawn('splash', p.x, p.y, { vx: (Math.random() - .5) * 120, vy: -60 - Math.random() * 60 }); }
+      else if (p.y > BASE_Y - 4) dead = true;
+    }
+    if (!dead && p.type === 'soil' && p.y > BASE_Y - 2) dead = true;
+    if (!dead && p.type === 'splash' && p.life > .35) dead = true;
+    if (dead){ p.node.remove(); parts.splice(i, 1); continue; }
+    if (p.type === 'petal'){
+      p.x += Math.sin(p.life * 5 + p.rot) * 20 * dt;
+      p.node.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ') rotate(' + p.rot.toFixed(0) + ')');
+    } else {
+      p.node.setAttribute('transform', 'translate(' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ')');
+    }
+  }
+}
+
+/* ---------- Input ---------- */
+const pt = scene.createSVGPoint();
+function toScene(e){
+  pt.x = e.clientX; pt.y = e.clientY;
+  const m = scene.getScreenCTM();
+  if (!m) return null;
+  const p = pt.matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+let down = false, last = null, lastT = 0, spd = 0, buzzT = 0;
+scene.addEventListener('pointerdown', e => {
+  if (S.mode !== 'playing') return;
+  e.preventDefault();
+  try { scene.setPointerCapture(e.pointerId); } catch(_){}
+  down = true; last = toScene(e); lastT = e.timeStamp; spd = 0;
+});
+const endDrag = () => { down = false; last = null; };
+scene.addEventListener('pointerup', endDrag);
+scene.addEventListener('pointercancel', endDrag);
+scene.addEventListener('pointermove', e => {
+  if (!down || S.mode !== 'playing') return;
+  e.preventDefault();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (evs.length ? evs : [e])) scratch(ev);
+});
+['gesturestart','dblclick','contextmenu'].forEach(n => document.addEventListener(n, ev => ev.preventDefault()));
+
+function scratch(e){
+  const p = toScene(e); if (!p || !last) return;
+  let d = Math.hypot(p.x - last.x, p.y - last.y);
+  const dtms = Math.max(1, e.timeStamp - lastT);
+  const inst = d / dtms * 1000;
+  spd = spd * .7 + inst * .3;
+  last = p; lastT = e.timeStamp;
+  if (d < .5) return;
+  d = Math.min(d, 60);
+  if (spd > SPEED_CAP) d *= SPEED_CAP / spd;
+  const factor = clamp((spd - MIN_SPEED) / (FULL_SPEED - MIN_SPEED), .08, 1);
+  const waterZone = p.y < SOIL_Y;
+  if (waterZone){
+    S.water = clamp(S.water + d * WATER_GAIN * factor, 0, 100);
+    S.shake = Math.min(1, S.shake + d * .004 * factor);
+    S.usedW = true;
+    for (let k = 0; k < Math.ceil(d / 14); k++)
+      spawn('water', p.x + (Math.random() - .5) * 16, p.y, { vx: (Math.random() - .5) * 40, vy: 60 + Math.random() * 100 });
+  } else {
+    S.soil = clamp(S.soil + d * SOIL_GAIN * factor, 0, 100);
+    S.usedS = true;
+    for (let k = 0; k < Math.ceil(d / 14); k++)
+      spawn('soil', p.x + (Math.random() - .5) * 16, Math.min(p.y, BASE_Y - 20), { vx: (Math.random() - .5) * 60, vy: -80 - Math.random() * 60, g: 1000 });
+  }
+  if (navigator.vibrate && e.timeStamp - buzzT > 90){ buzzT = e.timeStamp; navigator.vibrate(5); }
+}
+
+/* ---------- Game logic ---------- */
+function devOf(v){ return v < LO ? (LO - v) / LO : v > HI ? (v - HI) / (100 - HI) : 0; }
+
+function update(dt){
+  S.t += dt;
+  const lvl = 1 + Math.min(S.t / 60, 1.4);
+  S.water = clamp(S.water - (S.water > HI ? 9 : 4) * lvl * dt, 0, 100);
+  S.soil  = clamp(S.soil  - (S.soil  > HI ? 4 : 1.6) * lvl * dt, 0, 100);
+  const dw = devOf(S.water), ds = devOf(S.soil);
+  let dh;
+  if (dw === 0 && ds === 0) dh = 8;
+  else {
+    dh = 0;
+    if (dw > 0) dh -= 4 + 11 * dw;
+    if (ds > 0) dh -= 4 + 11 * ds;
+  }
+  S.health = clamp(S.health + dh * dt, 0, 100);
+  if (dw === 0 && ds === 0) S.bloom = clamp(S.bloom + BLOOM_RATE * dt, 0, 100);
+  else S.bloom = clamp(S.bloom - BLOOM_LOSS * dt, 0, 100);
+  if (S.health <= 0) gameOver();
+  else if (S.bloom >= 100) win();
+}
+
+function fmt(sec){ sec = Math.floor(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+
+/* ---------- Render ---------- */
+let renderT = 0, blinkAt = 3;
+const cache = {};
+function setText(key, node, v){ if (cache[key] !== v){ cache[key] = v; node.textContent = v; } }
+function setCls(key, node, cls, on){ if (cache[key] !== on){ cache[key] = on; node.classList.toggle(cls, on); } }
+
+function render(dt){
+  renderT += dt;
+  S.dispH += (S.health - S.dispH) * Math.min(1, dt * 5);
+  S.shake = Math.max(0, S.shake - dt * 2.5);
+  const h = clamp(S.dispH / 100, 0, 1);
+  S.dispB += ((S.mode === 'won' ? 100 : S.bloom) - S.dispB) * Math.min(1, dt * 4);
+  const o = S.mode === 'won' ? 1 : clamp(S.dispB / 100, 0, 1);
+  const droop = Math.pow(1 - h, 1.25);
+  const sway = Math.sin(renderT * (S.mode === 'won' ? 3.2 : 1.7)) * (1.2 + (S.mode === 'won' ? 5 : 3) * h) + Math.sin(renderT * 38) * S.shake * 3;
+  const angDeg = droop * 66 + sway;
+  const a = angDeg * S.dir * Math.PI / 180;
+  const L = 120 + 75 * h;
+  const tx = BASE_X + Math.sin(a) * L, ty = BASE_Y - Math.cos(a) * L;
+  const cx = BASE_X + Math.sin(a) * L * .12, cy = BASE_Y - L * .7;
+  stem.setAttribute('d', 'M' + BASE_X + ' ' + BASE_Y + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1));
+  const stemCol = hsl(lerp(40, 98, h), lerp(35, 62, h), lerp(34, 40, h));
+  stem.setAttribute('stroke', stemCol);
+  const bz = u => ({ x: (1 - u) * (1 - u) * BASE_X + 2 * (1 - u) * u * cx + u * u * tx, y: (1 - u) * (1 - u) * BASE_Y + 2 * (1 - u) * u * cy + u * u * ty });
+  const lp = bz(.42), rp = bz(.62), ls = .55 + .45 * h, ld = droop * 70;
+  leafL.setAttribute('transform', 'translate(' + lp.x.toFixed(1) + ' ' + lp.y.toFixed(1) + ') scale(' + (-ls).toFixed(2) + ' ' + ls.toFixed(2) + ') rotate(' + (-28 + ld).toFixed(1) + ')');
+  leafR.setAttribute('transform', 'translate(' + rp.x.toFixed(1) + ' ' + rp.y.toFixed(1) + ') scale(' + ls.toFixed(2) + ' ' + ls.toFixed(2) + ') rotate(' + (-28 + ld).toFixed(1) + ')');
+  leafL.firstElementChild.setAttribute('fill', stemCol);
+  leafR.firstElementChild.setAttribute('fill', stemCol);
+  const headAng = angDeg * S.dir * 1.15;
+  head.setAttribute('transform', 'translate(' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ') rotate(' + headAng.toFixed(1) + ') scale(' + (.82 + .22 * o).toFixed(3) + ')');
+  headPos.x = tx; headPos.y = ty; headPos.a = headAng;
+
+  // petals
+  const ease = o * o * (3 - 2 * o);
+  $('#calyx').setAttribute('fill', stemCol);
+  const over = S.water > HI, rich = S.soil > HI;
+  const pc = hsl(lerp(28, 336, h), lerp(30, 85, h), lerp(42, 68, h));
+  const ps = over ? '#2f8fe8' : rich ? '#8a5a2b' : hsl(lerp(28, 336, h), lerp(30, 70, h), lerp(30, 48, h));
+  for (let i = 0; i < PET; i++){
+    const ai = ((i * 360 / PET + 180) % 360) - 180, pa = lerp(ai * .2, ai, ease);
+    if (S.mode !== 'ready'){
+      if (petalAlive[i] && S.health < petalTh[i]){
+        petalAlive[i] = false;
+        const ang = (headAng + pa) * Math.PI / 180;
+        spawn('petal', tx + Math.sin(ang) * 36, ty - Math.cos(ang) * 36, { color: pc, stroke: ps, rot: headAng + pa, vr: (Math.random() - .5) * 200, vx: (Math.random() - .5) * 40, vy: 10, g: 160 });
+      } else if (!petalAlive[i] && S.health > petalTh[i] + 10) petalAlive[i] = true;
+    }
+    petalScale[i] += ((petalAlive[i] ? 1 : 0) - petalScale[i]) * Math.min(1, dt * 6);
+    const s = petalScale[i] * (.78 + .22 * h) * (1.1 - .1 * ease);
+    petalGs[i].setAttribute('transform', 'rotate(' + pa.toFixed(1) + ')');
+    petalEls[i].setAttribute('transform', 'scale(' + s.toFixed(3) + ')');
+    petalEls[i].setAttribute('fill', pc);
+    petalEls[i].setAttribute('stroke', ps);
+    petalEls[i].setAttribute('stroke-width', (over || rich) ? 3.5 : 2.5);
+  }
+
+  // face
+  const dead = S.mode === 'over';
+  xeyes.setAttribute('display', dead ? 'inline' : 'none');
+  eyes.setAttribute('display', dead ? 'none' : 'inline');
+  if (renderT > blinkAt){ blinkAt = renderT + 2.5 + Math.random() * 2.5; cache.blinkUntil = renderT + .12; }
+  const ry = renderT < (cache.blinkUntil || 0) ? .6 : (h < .3 ? 2.4 : 3.6);
+  eyeL.setAttribute('ry', ry); eyeR.setAttribute('ry', ry);
+  const m = S.mode === 'won' ? 11 : clamp((h - .45) * 30, -11, 11);
+  mouth.setAttribute('d', (over || rich) && !dead ? 'M-9 10 Q-4.5 5 0 10 T9 10' : 'M-9 8 Q0 ' + (8 + m).toFixed(1) + ' 9 8');
+
+  const fo = S.mode === 'over' ? 1 : clamp((o - .35) / .35, 0, 1);
+  const face = $('#face');
+  face.setAttribute('opacity', fo.toFixed(2));
+  face.setAttribute('transform', 'scale(' + (.5 + .5 * fo).toFixed(2) + ')');
+
+  // backdrop blob
+  blob.setAttribute('d', blobPath(180, 270, 148, 8 + 8 * h, 11, renderT * .25));
+
+  // planter
+  const soilH = 6 + S.soil / 100 * 48;
+  soilFill.setAttribute('y', (516 - soilH).toFixed(1));
+  soilFill.setAttribute('height', soilH.toFixed(1) + '');
+  const mh = 4 + S.soil * .2;
+  mound.setAttribute('d', 'M110 428 Q180 ' + (428 - 2 * mh).toFixed(1) + ' 250 428Z');
+  puddle.setAttribute('rx', (4 + S.water * .8).toFixed(1));
+  puddle.setAttribute('cy', (428 - mh * .55).toFixed(1));
+  puddle.style.opacity = clamp(S.water / 50, .15, .85).toFixed(2);
+
+  // hints
+  setCls('hw', $('#hintW'), 'off', S.usedW || S.mode !== 'playing');
+  setCls('hs', $('#hintS'), 'off', S.usedS || S.mode !== 'playing');
+
+  // HUD
+  const pct = Math.round(S.health);
+  setText('pct', $('#pct'), pct + '%');
+  const bp = Math.round(S.mode === 'won' ? 100 : S.bloom);
+  setText('bpct', $('#bpct'), bp + '%');
+  $('#bfill').style.setProperty('--b', (S.mode === 'won' ? 100 : S.dispB).toFixed(1) + '%');
+  $('#hclipRect').setAttribute('width', (S.dispH / 100 * 300 + 6).toFixed(1));
+  setCls('low', $('#health'), 'low', S.health < 30);
+  setCls('bad', app, 'bad', S.health < 30);
+  setText('time', $('#time'), fmt(S.t));
+  gauge('W', S.water, $('#gW'), $('#trW'), $('#tagW'));
+  gauge('S', S.soil, $('#gS'), $('#trS'), $('#tagS'));
+  status();
+}
+
+function gauge(k, v, box, track, tag){
+  track.style.setProperty('--v', v.toFixed(1) + '%');
+  const out = v < LO || v > HI;
+  setCls('out' + k, box, 'out', out);
+  setText('tag' + k, tag, v < LO ? 'Low' : v > HI ? 'Too much' : 'Good');
+  if (!track._z){ track._z = true; const z = track.querySelector('.g-zone'); z.style.left = LO + '%'; z.style.width = (HI - LO) + '%'; }
+}
+
+function status(){
+  const node = $('#status');
+  let txt, cls = '';
+  if (S.mode === 'over') { txt = 'Wilted'; cls = 'bad'; }
+  else if (S.mode === 'ready') { txt = 'Ready?'; }
+  else if (S.mode === 'paused') { txt = 'Paused'; }
+  else if (S.mode === 'won') { txt = 'Bloomed!'; }
+  else if (S.water < LO && S.water <= S.soil) { txt = S.water < 12 ? 'So thirsty!' : 'Needs water'; cls = 'warn'; }
+  else if (S.soil < LO) { txt = S.soil < 12 ? 'Starving!' : 'Needs soil'; cls = 'soil'; }
+  else if (S.water > HI) { txt = 'Too soggy!'; cls = 'warn'; }
+  else if (S.soil > HI) { txt = 'Soil too rich!'; cls = 'soil'; }
+  else if (S.health <= 80) { txt = 'Recovering'; }
+  else { txt = S.bloom > 66 ? 'Almost there!' : S.bloom > 33 ? 'Opening up' : 'Budding'; }
+  if (S.mode === 'playing' && S.health < 30 && cls !== 'bad'){ cls = 'bad'; }
+  const key = txt + '|' + cls;
+  if (cache.status !== key){
+    cache.status = key;
+    node.textContent = txt;
+    node.className = 'status ' + cls + ' pop';
+    setTimeout(() => node.classList.remove('pop'), 180);
+  }
+}
+
+/* ---------- Flow ---------- */
+function reset(){
+  Object.assign(S, { t: 0, water: 55, soil: 55, health: 70, dispH: 70, shake: 0, bloom: 0, dispB: 0 });
+  S.dir = Math.random() < .5 ? -1 : 1;
+  for (let i = 0; i < PET; i++){ petalAlive[i] = true; petalScale[i] = 1; }
+  parts.forEach(p => p.node.remove()); parts.length = 0;
+  cache.status = null;
+}
+function showDialog(kind){
+  const T = $('#dTitle'), B = $('#dBody'), steps = $('#dSteps');
+  const main = $('#btnMain'), sec = $('#btnSecondary'), nb = $('#newBest');
+  nb.hidden = true; sec.hidden = true; steps.hidden = false; B.hidden = false;
+  if (kind === 'start'){
+    $('#cookieEmoji').textContent = '🌼'; T.textContent = 'Make it bloom'; B.textContent = 'Grow this bud into a show-stopping flower.'; main.textContent = 'Start';
+  } else if (kind === 'pause'){
+    $('#cookieEmoji').textContent = '⏸️'; T.textContent = 'Paused'; B.textContent = 'Time survived: ' + fmt(S.t); steps.hidden = true; main.textContent = 'Resume'; sec.hidden = false; sec.textContent = 'Restart';
+  } else {
+    $('#cookieEmoji').textContent = '🥀'; T.textContent = 'It wilted'; steps.hidden = true;
+    B.textContent = 'It reached ' + Math.round(S.bloom) + '% bloom after ' + fmt(S.t) + '. Give it another go.';
+    nb.hidden = !S.newBest; main.textContent = 'Try again';
+  }
+  overlay.classList.add('show');
+}
+function startGame(){
+  reset(); S.mode = 'playing'; overlay.classList.remove('show');
+  app.classList.remove('won'); $('#banner').classList.remove('show'); $('#winActions').classList.remove('show');
+  clearConfetti();
+}
+function gameOver(){
+  S.mode = 'over'; S.health = 0; down = false;
+  S.newBest = false;
+  if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+  setTimeout(() => { if (S.mode === 'over') showDialog('over'); }, 1100);
+}
+function pause(){ if (S.mode !== 'playing') return; S.mode = 'paused'; down = false; showDialog('pause'); }
+function resume(){ if (S.mode !== 'paused') return; S.mode = 'playing'; overlay.classList.remove('show'); }
+function setPauseIcon(){ }
+
+$('#btnMain').addEventListener('click', () => {
+  if (S.mode === 'paused') resume(); else startGame();
+});
+$('#btnSecondary').addEventListener('click', startGame);
+$('#btnAgain').addEventListener('click', startGame);
+$('#btnPause').addEventListener('click', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+/* ---------- Win: banner + confetti ---------- */
+document.querySelectorAll('.banner > div').forEach((row, r) => {
+  const txt = row.textContent; row.textContent = '';
+  [...txt].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.setProperty('--i', i + r * 7); row.appendChild(sp); });
+});
+const cv = $('#confetti'), cctx = cv.getContext ? cv.getContext('2d') : null;
+const COLORS = ['#ff4d8d', '#ffcf3f', '#7ed957', '#4aa3ff', '#b388ff', '#ff8a50', '#ffffff', '#ff6f91'];
+let bits = [], rainUntil = 0, cfRun = false, dpr = 1;
+function sizeCanvas(){ dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }
+window.addEventListener('resize', sizeCanvas); sizeCanvas();
+function burst(x, y, n, ang, spread, power){
+  for (let i = 0; i < n; i++){
+    const a = ang + (Math.random() - .5) * spread, v = power * (.35 + Math.random() * .65);
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: 6 + Math.random() * 8, h: 4 + Math.random() * 7,
+      rot: Math.random() * 6.28, vr: (Math.random() - .5) * 14, c: COLORS[(Math.random() * COLORS.length) | 0],
+      round: Math.random() < .3, flip: Math.random() * 6.28, life: 0, max: 3 + Math.random() * 2 });
+  }
+  if (!cfRun){ cfRun = true; last2 = performance.now(); requestAnimationFrame(cfFrame); }
+}
+let last2 = 0;
+function cfFrame(ts){
+  const dt = Math.min(.05, (ts - last2) / 1000); last2 = ts;
+  if (ts < rainUntil && Math.random() < .9) burst(Math.random() * innerWidth, -10, 2, Math.PI / 2, 1.2, 260);
+  if (cctx){
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0); cctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
+  for (let i = bits.length - 1; i >= 0; i--){
+    const b = bits[i]; b.life += dt;
+    b.vy += 700 * dt; b.vx *= (1 - 1.2 * dt); b.vy *= (1 - .6 * dt);
+    b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt; b.flip += dt * 9;
+    if (b.life > b.max || b.y > innerHeight + 20){ bits.splice(i, 1); continue; }
+    if (!cctx) continue;
+    cctx.save(); cctx.translate(b.x, b.y); cctx.rotate(b.rot);
+    cctx.globalAlpha = Math.min(1, (b.max - b.life) * 2);
+    cctx.fillStyle = b.c;
+    if (b.round){ cctx.beginPath(); cctx.arc(0, 0, b.w / 2.2, 0, 6.283); cctx.fill(); }
+    else { cctx.scale(1, Math.cos(b.flip)); cctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); }
+    cctx.restore();
+  }
+  if (bits.length || ts < rainUntil) requestAnimationFrame(cfFrame); else cfRun = false;
+}
+function clearConfetti(){ bits = []; rainUntil = 0; if (cctx) cctx.clearRect(0, 0, cv.width, cv.height); }
+function celebrate(){
+  const m = scene.getScreenCTM();
+  let hx = innerWidth / 2, hy = innerHeight * .4;
+  if (m){ pt.x = headPos.x; pt.y = headPos.y; const p = pt.matrixTransform(m); if (isFinite(p.x) && isFinite(p.y)){ hx = p.x; hy = p.y; } }
+  burst(hx, hy, 110, -Math.PI / 2, Math.PI * 1.6, 620);
+  setTimeout(() => {
+    burst(0, innerHeight, 70, -Math.PI / 3, .9, 900);
+    burst(innerWidth, innerHeight, 70, -Math.PI * 2 / 3, .9, 900);
+  }, 350);
+  setTimeout(() => burst(hx, hy, 80, -Math.PI / 2, Math.PI * 2, 520), 900);
+  rainUntil = performance.now() + 3800;
+  if (!cfRun){ cfRun = true; last2 = performance.now(); requestAnimationFrame(cfFrame); }
+}
+function win(){
+  S.mode = 'won'; down = false;
+  S.health = 100;
+  S.newBest = !S.best || S.t < S.best;
+  if (S.newBest){ S.best = S.t; store.set('bloom.bestTime', String(S.best)); setText('best', $('#best'), fmt(S.best)); }
+  app.classList.add('won');
+  $('#winTime').textContent = 'Bloomed in ' + fmt(S.t) + (S.newBest ? '  New best!' : '');
+  if (navigator.vibrate) navigator.vibrate([30, 30, 30, 30, 90]);
+  celebrate();
+  setTimeout(() => $('#banner').classList.add('show'), 250);
+  setTimeout(() => $('#winActions').classList.add('show'), 1800);
+}
+
+/* ---------- Loop ---------- */
+setText('best', $('#best'), S.best ? fmt(S.best) : '-');
+reset(); S.mode = 'ready'; showDialog('start');
+let lastTs = performance.now();
+function frame(ts){
+  const dt = Math.min(.05, (ts - lastTs) / 1000); lastTs = ts;
+  if (S.mode === 'playing') update(dt);
+  if (S.mode !== 'paused'){ render(dt); stepParts(dt); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
