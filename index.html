@@ -80,7 +80,7 @@ svg{display:block}
 .hrow .pct{font-size:15px}
 .hlabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--on-surface-var);width:0;overflow:visible}
 @keyframes beat{to{transform:scale(1.25)}}
-.health svg.wave{flex:1;height:24px;overflow:visible}
+.health svg.wave{flex:1;min-width:0;height:24px;overflow:visible}
 .health .pct{font-weight:800;min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-stretch:110%}
 .wave-line{fill:none;stroke:var(--primary);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;animation:wave 1s linear infinite;transition:stroke .3s}
 @keyframes wave{to{transform:translateX(-20px)}}
@@ -192,9 +192,9 @@ svg{display:block}
   <section class="health" id="health" aria-label="Flower health and bloom progress">
     <div class="hrow">
       <svg class="ico heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-      <svg class="wave" viewBox="0 0 300 24" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="wave" height="24" aria-hidden="true">
         <defs><clipPath id="hclip"><rect id="hclipRect" x="-6" y="-4" width="200" height="32"/></clipPath></defs>
-        <line class="wave-track" x1="0" y1="12" x2="300" y2="12"/>
+        <line class="wave-track" x1="0" y1="12" x2="100%" y2="12"/>
         <g clip-path="url(#hclip)"><path id="wavePath" class="wave-line" d=""/></g>
       </svg>
       <div class="pct" id="pct">70%</div>
@@ -335,9 +335,17 @@ $('#cookie').style.clipPath = cookiePolygon(9, 5, 120);
 /* ---------- Health wave ---------- */
 (() => {
   let d = 'M-20 12';
-  for (let x = -20; x <= 340; x += 2) d += ' L' + x + ' ' + (12 + 4.2 * Math.sin(x * Math.PI * 2 / 20)).toFixed(2);
+  for (let x = -20; x <= 700; x += 2) d += ' L' + x + ' ' + (12 + 4.2 * Math.sin(x * Math.PI * 2 / 20)).toFixed(2);
   $('#wavePath').setAttribute('d', d);
 })();
+
+/* wave is drawn in real pixels, so measure its width */
+const waveEl = document.querySelector('svg.wave');
+let waveW = 300;
+function measureWave(){ const w = waveEl.getBoundingClientRect().width; if (w > 0) waveW = w; }
+window.addEventListener('resize', measureWave);
+if (window.ResizeObserver) new ResizeObserver(measureWave).observe(waveEl);
+measureWave();
 
 /* ---------- Flower parts ---------- */
 const PET = 9;
@@ -572,7 +580,7 @@ function render(dt){
   const bp = Math.round(S.mode === 'won' ? 100 : S.bloom);
   setText('bpct', $('#bpct'), bp + '%');
   $('#bfill').style.setProperty('--b', (S.mode === 'won' ? 100 : S.dispB).toFixed(1) + '%');
-  $('#hclipRect').setAttribute('width', (S.dispH / 100 * 300 + 6).toFixed(1));
+  $('#hclipRect').setAttribute('width', (S.dispH / 100 * waveW + 6).toFixed(1));
   setCls('low', $('#health'), 'low', S.health < 30);
   setCls('bad', app, 'bad', S.health < 30);
   setText('time', $('#time'), fmt(S.t));
